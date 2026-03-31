@@ -7,13 +7,27 @@ from django.contrib import messages
 from django.contrib.auth.models import User , auth
 from .models import patient , doctor , diseaseinfo , consultation ,rating_review
 from chats.models import Chat,Feedback
+import os
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
+
+# Load environment variables
+from pathlib import Path
+from django.conf import settings
+
+# Use BASE_DIR for more reliable .env loading
+env_path = os.path.join(settings.BASE_DIR, '.env')
+load_dotenv(dotenv_path=env_path)
+
+
 
 # Create your views here.
 
 
-#loading trained_model
-import joblib as jb
-model = jb.load('trained_model')
+# Loading ML Model
+from .ml_model import DiseasePredictor
+predictor = DiseasePredictor()
 
 
 
@@ -90,55 +104,11 @@ def pviewprofile(request, patientusername):
 
           return render(request,'patient/view_profile/view_profile.html', {"puser":puser})
 
-
-
-
 def checkdisease(request):
-
-  diseaselist=['Fungal infection','Allergy','GERD','Chronic cholestasis','Drug Reaction','Peptic ulcer diseae','AIDS','Diabetes ',
-  'Gastroenteritis','Bronchial Asthma','Hypertension ','Migraine','Cervical spondylosis','Paralysis (brain hemorrhage)',
-  'Jaundice','Malaria','Chicken pox','Dengue','Typhoid','hepatitis A', 'Hepatitis B', 'Hepatitis C', 'Hepatitis D',
-  'Hepatitis E', 'Alcoholic hepatitis','Tuberculosis', 'Common Cold', 'Pneumonia', 'Dimorphic hemmorhoids(piles)',
-  'Heart attack', 'Varicose veins','Hypothyroidism', 'Hyperthyroidism', 'Hypoglycemia', 'Osteoarthristis',
-  'Arthritis', '(vertigo) Paroymsal  Positional Vertigo','Acne', 'Urinary tract infection', 'Psoriasis', 'Impetigo']
-
-
-  symptomslist=['itching','skin_rash','nodal_skin_eruptions','continuous_sneezing','shivering','chills','joint_pain',
-  'stomach_pain','acidity','ulcers_on_tongue','muscle_wasting','vomiting','burning_micturition','spotting_ urination',
-  'fatigue','weight_gain','anxiety','cold_hands_and_feets','mood_swings','weight_loss','restlessness','lethargy',
-  'patches_in_throat','irregular_sugar_level','cough','high_fever','sunken_eyes','breathlessness','sweating',
-  'dehydration','indigestion','headache','yellowish_skin','dark_urine','nausea','loss_of_appetite','pain_behind_the_eyes',
-  'back_pain','constipation','abdominal_pain','diarrhoea','mild_fever','yellow_urine',
-  'yellowing_of_eyes','acute_liver_failure','fluid_overload','swelling_of_stomach',
-  'swelled_lymph_nodes','malaise','blurred_and_distorted_vision','phlegm','throat_irritation',
-  'redness_of_eyes','sinus_pressure','runny_nose','congestion','chest_pain','weakness_in_limbs',
-  'fast_heart_rate','pain_during_bowel_movements','pain_in_anal_region','bloody_stool',
-  'irritation_in_anus','neck_pain','dizziness','cramps','bruising','obesity','swollen_legs',
-  'swollen_blood_vessels','puffy_face_and_eyes','enlarged_thyroid','brittle_nails',
-  'swollen_extremeties','excessive_hunger','extra_marital_contacts','drying_and_tingling_lips',
-  'slurred_speech','knee_pain','hip_joint_pain','muscle_weakness','stiff_neck','swelling_joints',
-  'movement_stiffness','spinning_movements','loss_of_balance','unsteadiness',
-  'weakness_of_one_body_side','loss_of_smell','bladder_discomfort','foul_smell_of urine',
-  'continuous_feel_of_urine','passage_of_gases','internal_itching','toxic_look_(typhos)',
-  'depression','irritability','muscle_pain','altered_sensorium','red_spots_over_body','belly_pain',
-  'abnormal_menstruation','dischromic _patches','watering_from_eyes','increased_appetite','polyuria','family_history','mucoid_sputum',
-  'rusty_sputum','lack_of_concentration','visual_disturbances','receiving_blood_transfusion',
-  'receiving_unsterile_injections','coma','stomach_bleeding','distention_of_abdomen',
-  'history_of_alcohol_consumption','fluid_overload','blood_in_sputum','prominent_veins_on_calf',
-  'palpitations','painful_walking','pus_filled_pimples','blackheads','scurring','skin_peeling',
-  'silver_like_dusting','small_dents_in_nails','inflammatory_nails','blister','red_sore_around_nose',
-  'yellow_crust_ooze']
-
-  alphabaticsymptomslist = sorted(symptomslist)
-
-  
-
 
   if request.method == 'GET':
     
-     return render(request,'patient/checkdisease/checkdisease.html', {"list2":alphabaticsymptomslist})
-
-
+     return render(request,'patient/checkdisease/checkdisease.html', {"list2": predictor.get_alphabetical_symptoms()})
 
 
   elif request.method == 'POST':
@@ -151,134 +121,42 @@ def checkdisease(request):
           return JsonResponse({'predicteddisease': "none",'confidencescore': 0 })
   
       else :
-
-        psymptoms = []
         psymptoms = request.POST.getlist("symptoms[]")
-       
         print(psymptoms)
 
-      
-        """      #main code start from here...
-        """
-      
-
-      
-        testingsymptoms = []
-        #append zero in all coloumn fields...
-        for x in range(0, len(symptomslist)):
-          testingsymptoms.append(0)
-
-
-        #update 1 where symptoms gets matched...
-        for k in range(0, len(symptomslist)):
-
-          for z in psymptoms:
-              if (z == symptomslist[k]):
-                  testingsymptoms[k] = 1
-
-
-        inputtest = [testingsymptoms]
-
-        print(inputtest)
-      
-
-        predicted = model.predict(inputtest)
-        print("predicted disease is : ")
-        print(predicted)
-
-        y_pred_2 = model.predict_proba(inputtest)
-        confidencescore=y_pred_2.max() * 100
-        print(" confidence score of : = {0} ".format(confidencescore))
-
+        # Use the predictor to get results
+        predicted_disease, confidencescore = predictor.predict_disease(psymptoms)
+        consultdoctor = predictor.get_doctor_consultation(predicted_disease)
+        
+        print(f"predicted disease is : {predicted_disease}")
+        print(f" confidence score of : = {confidencescore} ")
+        
         confidencescore = format(confidencescore, '.0f')
-        predicted_disease = predicted[0]
-
-        
-
-        #consult_doctor codes----------
-
-        #   doctor_specialization = ["Rheumatologist","Cardiologist","ENT specialist","Orthopedist","Neurologist",
-        #                             "Allergist/Immunologist","Urologist","Dermatologist","Gastroenterologist"]
-        
-
-        Rheumatologist = [  'Osteoarthristis','Arthritis']
-       
-        Cardiologist = [ 'Heart attack','Bronchial Asthma','Hypertension ']
-       
-        ENT_specialist = ['(vertigo) Paroymsal  Positional Vertigo','Hypothyroidism' ]
-
-        Orthopedist = []
-
-        Neurologist = ['Varicose veins','Paralysis (brain hemorrhage)','Migraine','Cervical spondylosis']
-
-        Allergist_Immunologist = ['Allergy','Pneumonia',
-        'AIDS','Common Cold','Tuberculosis','Malaria','Dengue','Typhoid']
-
-        Urologist = [ 'Urinary tract infection',
-         'Dimorphic hemmorhoids(piles)']
-
-        Dermatologist = [  'Acne','Chicken pox','Fungal infection','Psoriasis','Impetigo']
-
-        Gastroenterologist = ['Peptic ulcer diseae', 'GERD','Chronic cholestasis','Drug Reaction','Gastroenteritis','Hepatitis E',
-        'Alcoholic hepatitis','Jaundice','hepatitis A',
-         'Hepatitis B', 'Hepatitis C', 'Hepatitis D','Diabetes ','Hypoglycemia']
-         
-        if predicted_disease in Rheumatologist :
-           consultdoctor = "Rheumatologist"
-           
-        if predicted_disease in Cardiologist :
-           consultdoctor = "Cardiologist"
-           
-
-        elif predicted_disease in ENT_specialist :
-           consultdoctor = "ENT specialist"
-     
-        elif predicted_disease in Orthopedist :
-           consultdoctor = "Orthopedist"
-     
-        elif predicted_disease in Neurologist :
-           consultdoctor = "Neurologist"
-     
-        elif predicted_disease in Allergist_Immunologist :
-           consultdoctor = "Allergist/Immunologist"
-     
-        elif predicted_disease in Urologist :
-           consultdoctor = "Urologist"
-     
-        elif predicted_disease in Dermatologist :
-           consultdoctor = "Dermatologist"
-     
-        elif predicted_disease in Gastroenterologist :
-           consultdoctor = "Gastroenterologist"
-     
-        else :
-           consultdoctor = "other"
 
 
         request.session['doctortype'] = consultdoctor 
 
-        patientusername = request.session['patientusername']
-        puser = User.objects.get(username=patientusername)
-     
+        try:
+            patientusername = request.session.get('patientusername')
+            if patientusername:
+                puser = User.objects.get(username=patientusername)
+                patient = puser.patient
+                diseasename = predicted_disease
+                no_of_symp = inputno
+                symptomsname = psymptoms
+                confidence = confidencescore
 
-        #saving to database.....................
-
-        patient = puser.patient
-        diseasename = predicted_disease
-        no_of_symp = inputno
-        symptomsname = psymptoms
-        confidence = confidencescore
-
-        diseaseinfo_new = diseaseinfo(patient=patient,diseasename=diseasename,no_of_symp=no_of_symp,symptomsname=symptomsname,confidence=confidence,consultdoctor=consultdoctor)
-        diseaseinfo_new.save()
-        
-
-        request.session['diseaseinfo_id'] = diseaseinfo_new.id
-
-        print("disease record saved sucessfully.............................")
+                diseaseinfo_new = diseaseinfo(patient=patient,diseasename=diseasename,no_of_symp=no_of_symp,symptomsname=symptomsname,confidence=confidence,consultdoctor=consultdoctor)
+                diseaseinfo_new.save()
+                
+                request.session['diseaseinfo_id'] = diseaseinfo_new.id
+                print("disease record saved sucessfully.............................")
+            else:
+                print("No patientusername in session, skipping DB save.")
+        except Exception as e:
+            print("Failed to save disease record to database:", e)
 
         return JsonResponse({'predicteddisease': predicted_disease ,'confidencescore':confidencescore , "consultdoctor": consultdoctor})
-   
 
 
    
@@ -488,6 +366,77 @@ def chat_messages(request):
          return render(request, 'consultation/chat_body.html', {'chat': c})
 
 
-#-----------------------------chatting system ---------------------------------------------------
+#----------------------------- AI Chatbot ---------------------------------------------------
 
+def chatbot_response(request):
+    if request.method == "POST":
+        user_message = request.POST.get('message')
+        
+        if not user_message:
+            return JsonResponse({'response': "I didn't catch that. Could you please repeat?"})
+
+        try:
+            # Refresh environment variables
+            from pathlib import Path
+            load_dotenv(dotenv_path=Path('.') / '.env', override=True)
+            
+            api_key = os.getenv("GEMINI_API_KEY")
+            print(f"Chatbot received message: {user_message}")
+            
+            if not api_key or api_key == "your_gemini_api_key_here":
+                return JsonResponse({'response': "Gemini API key is missing. Please check your .env file."})
+
+            # Initialize client with confirmed model
+            client = genai.Client(api_key=api_key)
+            
+            # Strengthened identity in the prompt
+            system_instruction = (
+                "You are the PREDICO Medical Assistant. "
+                "Your name is PREDICO AI. If the user asks who you are, you must clearly state: "
+                "'I am your PREDICO Medical Assistant.' "
+                "You are designed to help patients understand symptoms. "
+                "Always provide helpful, professional health-related information."
+            )
+            
+            # Combine role with user message
+            full_prompt = f"Role: {system_instruction}\n\nUser: {user_message}"
+
+            # Request Gemini with Safety Settings off to allow general medical advice
+            # Using confirmed working model to avoid quota issues
+            response = client.models.generate_content(
+                model='gemini-flash-latest',
+                contents=full_prompt,
+                config=types.GenerateContentConfig(
+                    safety_settings=[
+                        types.SafetySetting(category='HATE_SPEECH', threshold='OFF'),
+                        types.SafetySetting(category='DANGEROUS_CONTENT', threshold='OFF'),
+                        types.SafetySetting(category='HARASSMENT', threshold='OFF'),
+                        types.SafetySetting(category='SEXUALLY_EXPLICIT', threshold='OFF'),
+                    ]
+                )
+            )
+
+            
+            return JsonResponse({'response': response.text})
+
+        except Exception as e:
+            print("\n" + "="*50)
+            print("🚀 GEMINI API ERROR DETECTED")
+            print(f"Type: {type(e).__name__}")
+            print(f"Message: {str(e)}")
+            print("="*50 + "\n")
+            
+            # Final fallback 
+            try:
+                # Basic check for Quota
+                if "429" in str(e) or "quota" in str(e).lower():
+                    return JsonResponse({'response': "I'm receiving too many messages right now. Please wait a minute and try again."})
+                
+                client = genai.Client(api_key=api_key)
+                res = client.models.generate_content(model='gemini-flash-latest', contents=user_message)
+                return JsonResponse({'response': res.text})
+            except:
+                return JsonResponse({'response': "I'm having trouble connecting to my AI brain. Please try again in a moment."})
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
 

@@ -1,0 +1,278 @@
+<style>
+    /* Chatbot Widget Styles */
+    #chatbot-widget-container {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1000;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    #chatbot-toggle-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 60px;
+        height: 60px;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+    }
+
+    #chatbot-toggle-btn:hover {
+        transform: scale(1.1);
+    }
+
+    #chatbot-window {
+        display: none;
+        width: 350px;
+        height: 500px;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 20px;
+        box-shadow: 0 5px 30px rgba(0, 0, 0, 0.15);
+        position: absolute;
+        bottom: 80px;
+        right: 0;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    #chatbot-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top-left-radius: 20px;
+        border-top-right-radius: 20px;
+    }
+
+    #chatbot-header h5 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    #chatbot-close-btn {
+        background: none;
+        border: none;
+        color: white;
+        font-size: 20px;
+        cursor: pointer;
+        opacity: 0.8;
+    }
+
+    #chatbot-close-btn:hover {
+        opacity: 1;
+    }
+
+    #chatbot-messages {
+        flex: 1;
+        padding: 15px;
+        overflow-y: auto;
+        background-color: #f9f9f9;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .chat-message {
+        padding: 10px 15px;
+        border-radius: 15px;
+        max-width: 80%;
+        font-size: 14px;
+        line-height: 1.4;
+        word-wrap: break-word;
+        animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .user-message {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        align-self: flex-end;
+        border-bottom-right-radius: 4px;
+    }
+
+    .bot-message {
+        background: white;
+        color: #333;
+        align-self: flex-start;
+        border-bottom-left-radius: 4px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        border: 1px solid #e1e1e1;
+    }
+
+    #chatbot-input-area {
+        padding: 15px;
+        background: white;
+        border-top: 1px solid #eee;
+        display: flex;
+        gap: 10px;
+    }
+
+    #chatbot-input {
+        flex: 1;
+        padding: 10px;
+        border: 1px solid #eee;
+        border-radius: 20px;
+        outline: none;
+        font-size: 14px;
+        transition: border-color 0.3s;
+    }
+
+    #chatbot-input:focus {
+        border-color: #764ba2;
+    }
+
+    #chatbot-send-btn {
+        background: #764ba2;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.3s;
+    }
+
+    #chatbot-send-btn:hover {
+        background: #5b3a82;
+    }
+</style>
+
+<div id="chatbot-widget-container">
+    <div id="chatbot-window">
+        <!-- Header -->
+        <div id="chatbot-header">
+            <h5>Medical Assistant</h5>
+            <button id="chatbot-close-btn">&times;</button>
+        </div>
+
+        <!-- Messages -->
+        <div id="chatbot-messages">
+            <div class="chat-message bot-message">
+                Hello! I'm your virtual health assistant. How can I help you today?
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div id="chatbot-input-area">
+            <input type="text" id="chatbot-input" placeholder="Type your health question...">
+            <button id="chatbot-send-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toggle Button -->
+    <button id="chatbot-toggle-btn">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+    </button>
+</div>
+
+<script>
+    $(document).ready(function () {
+        // Toggle Chatbot Window
+        $('#chatbot-toggle-btn').click(function () {
+            var window = $('#chatbot-window');
+            if (window.is(':visible')) {
+                window.fadeOut(200);
+            } else {
+                window.fadeIn(200).css('display', 'flex');
+                $('#chatbot-input').focus();
+            }
+        });
+
+        $('#chatbot-close-btn').click(function () {
+            $('#chatbot-window').fadeOut(200);
+        });
+
+        // Send Message
+        function sendMessage() {
+            var input = $('#chatbot-input');
+            var message = input.val().trim();
+
+            if (message) {
+                // Add User Message
+                $('#chatbot-messages').append('<div class="chat-message user-message">' + escapeHtml(message) + '</div>');
+                input.val('');
+                scrollToBottom();
+
+                // Show basic loading/typing indicator if desired, or just wait for AJAX
+
+                // AJAX Call
+                $.ajax({
+                    url: "{% url 'chatbot_response' %}",
+                    type: "POST",
+                    data: {
+                        message: message,
+                        csrfmiddlewaretoken: '{{ csrf_token }}'
+                    },
+                    success: function (response) {
+                        $('#chatbot-messages').append('<div class="chat-message bot-message">' + response.response + '</div>');
+                        scrollToBottom();
+                    },
+                    error: function () {
+                        $('#chatbot-messages').append('<div class="chat-message bot-message">Sorry, I encountered an error. Please try again later.</div>');
+                        scrollToBottom();
+                    }
+                });
+            }
+        }
+
+        $('#chatbot-send-btn').click(sendMessage);
+
+        $('#chatbot-input').keypress(function (e) {
+            if (e.which == 13) {
+                sendMessage();
+            }
+        });
+
+        function scrollToBottom() {
+            var messages = $('#chatbot-messages');
+            messages.scrollTop(messages[0].scrollHeight);
+        }
+
+        // Helper to prevent XSS
+        function escapeHtml(text) {
+            var map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function (m) { return map[m]; });
+        }
+    });
+</script>

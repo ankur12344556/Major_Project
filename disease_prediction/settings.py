@@ -40,7 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+    'django.contrib.postgres',
 ]
 
 MIDDLEWARE = [
@@ -83,7 +83,8 @@ DATABASES = {
         'NAME': 'predico',
         'USER': 'postgres',
         'PASSWORD': '1234',
-        'HOST': 'localhost'
+        'HOST': 'localhost',
+        'PORT': '5432',   # ✅ FIXED
     }
 }
 
